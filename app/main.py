@@ -1,11 +1,18 @@
 """
-app/main.py - MandiMind v9.0 | Pakistan Crop Price & Supply-Shock Intelligence
+app/main.py - MandiMind v9.1 | Pakistan Crop Price & Supply-Shock Intelligence
 
 Design system : dark slate sidebar (#0F172A), airy light canvas (#F8FAFC), glassmorphism KPI
                 cards, Inter typeface, zero gridlines, one stable colour per commodity.
 Stack         : Streamlit + Plotly graph objects only (Scattergeo map, no mapping libraries).
 Resilience    : empty/missing anomalies.parquet, metrics.json, district_profiles.parquet and
                 models never break a page. Every export and chart is guarded.
+
+WHAT CHANGED IN v9.1
+--------------------
+1. UNITS              New ``unit_label(crop)`` helper: eggs show "PKR / kg", milk shows "PKR / liter",
+                       everything else "PKR / 40kg". Every price KPI, ticker-adjacent text, chat/news line and
+                       Plotly y-axis title now uses it instead of a hardcoded "PKR / 40kg".
+2. LANG                ``"unit"`` split into ``unit_default`` / ``unit_kg`` / ``unit_liter`` (English and Urdu).
 
 WHAT CHANGED IN v9.0
 --------------------
@@ -114,7 +121,7 @@ MIN_HISTORY = 10
 PAGES = ["home", "overview", "geo", "forecast", "advisor", "whatif"]
 PRO_PAGES = ["portfolio", "export"]  # unlocked by Pro mode
 PRO_PASSWORD = "mandimind2025"  # demo gate for the tiered-SaaS experience, NOT real security
-APP_VERSION = "9.0"
+APP_VERSION = "9.1"
 DEFAULT_USER = "Guest Analyst"  # shown in the sidebar profile chip until the viewer types a name
 
 INK, MUTED, GRID = "#0F172A", "#64748B", "#E2E8F0"
@@ -200,10 +207,12 @@ LANG: dict[str, dict[str, str]] = {
         "filters_title": "GLOBAL FILTERS",
         "date_range": "Date range",
         "districts": "Districts",
-        "sidebar_footer": "v9.0 · Data Mining Project · Open data, free stack",
+        "sidebar_footer": "v9.1 · Data Mining Project · Open data, free stack",
         "hero_sub": "{d0} → {d1} · {nc} commodities · {nd} districts · {nobs} observations",
         "na": "n/a",
-        "unit": "PKR / 40kg",
+        "unit_default": "PKR / 40kg",
+        "unit_kg": "PKR / kg",
+        "unit_liter": "PKR / liter",
         "pkr": "PKR",
         "err_load": "Could not load data: {err}",
         "err_run_pipeline": "Run the pipeline first so `data/processed/analysis_table.parquet` exists.",
@@ -262,7 +271,7 @@ LANG: dict[str, dict[str, str]] = {
         "kpi_xgb_wins": "XGBoost wins",
         "kpi_baseline_holds": "baseline holds",
         "fc_chart_title": "{crop}: history, forecast and 80% confidence interval",
-        "fc_ml_estimate": "XGBoost next-period estimate for the latest data: {px} PKR / 40kg ({chg}). Per-commodity pipeline model.",
+        "fc_ml_estimate": "XGBoost next-period estimate for the latest data: {px} {unit} ({chg}). Per-commodity pipeline model.",
         "fc_leaderboard": "Model leaderboard (MAE, lower is better)",
         "fc_leader_note": "Green = winner, auto-selected for the forecast above.",
         "fc_backtest": "Backtest: actual vs predicted (proof the model works)",
@@ -383,10 +392,12 @@ LANG: dict[str, dict[str, str]] = {
         "filters_title": "عمومی فلٹرز",
         "date_range": "تاریخ کی حد",
         "districts": "اضلاع",
-        "sidebar_footer": "ورژن 9.0 · ڈیٹا مائننگ پروجیکٹ · کھلا ڈیٹا، مفت ٹیکنالوجی",
+        "sidebar_footer": "ورژن 9.1 · ڈیٹا مائننگ پروجیکٹ · کھلا ڈیٹا، مفت ٹیکنالوجی",
         "hero_sub": "{d0} ← {d1} · {nc} اجناس · {nd} اضلاع · {nobs} مشاہدات",
         "na": "دستیاب نہیں",
-        "unit": "روپے / 40 کلو",
+        "unit_default": "روپے / 40 کلو",
+        "unit_kg": "روپے / کلو",
+        "unit_liter": "روپے / لیٹر",
         "pkr": "روپے",
         "err_load": "ڈیٹا لوڈ نہیں ہو سکا: {err}",
         "err_run_pipeline": "پہلے پائپ لائن چلائیں تاکہ `data/processed/analysis_table.parquet` فائل بن جائے۔",
@@ -445,7 +456,7 @@ LANG: dict[str, dict[str, str]] = {
         "kpi_xgb_wins": "ایکس جی بوسٹ بہتر ہے",
         "kpi_baseline_holds": "سادہ ماڈل برتر ہے",
         "fc_chart_title": "{crop}: ماضی، پیشگوئی اور 80 فیصد اعتماد کا دائرہ",
-        "fc_ml_estimate": "تازہ ترین ڈیٹا پر ایکس جی بوسٹ کا اگلی مدت کا اندازہ: {px} روپے / 40 کلو ({chg})۔ ہر جنس کے لیے الگ پائپ لائن ماڈل۔",
+        "fc_ml_estimate": "تازہ ترین ڈیٹا پر ایکس جی بوسٹ کا اگلی مدت کا اندازہ: {px} {unit} ({chg})۔ ہر جنس کے لیے الگ پائپ لائن ماڈل۔",
         "fc_leaderboard": "ماڈلز کی درجہ بندی (MAE، جتنا کم اتنا بہتر)",
         "fc_leader_note": "سبز = فاتح، جو اوپر کی پیشگوئی کے لیے خود بخود منتخب ہوا۔",
         "fc_backtest": "بیک ٹیسٹ: اصل بمقابلہ پیشگوئی (ماڈل کے کام کرنے کا ثبوت)",
@@ -558,7 +569,7 @@ LANG: dict[str, dict[str, str]] = {
 
 
 # ----------------------------------------------------------------------------
-# v8.0 / v9.0 additions to the LANG dictionary. Any key missing in Urdu falls back to English.
+# v8.0 / v9.0 / v9.1 additions to the LANG dictionary. Any key missing in Urdu falls back to English.
 # ----------------------------------------------------------------------------
 LANG_V8: dict[str, dict[str, str]] = {
     "en": {
@@ -587,7 +598,7 @@ LANG_V8: dict[str, dict[str, str]] = {
         "chat_clear": "Clear chat",
         "chat_fallback": "I can help with crop prices, forecasts, and risk analysis. Try asking about Wheat, Sugar, or your district.",
         "footer_made": "Made with ❤️ in Pakistan 🇵🇰",
-        "changelog_title": "What's new in v9.0",
+        "changelog_title": "What's new in v9.1",
         "user_name": "Your display name",
         "user_free": "Free plan",
         "user_pro": "Pro plan",
@@ -642,7 +653,7 @@ LANG_V8: dict[str, dict[str, str]] = {
         "chat_send": "بھیجیں",
         "chat_clear": "چیٹ صاف کریں",
         "footer_made": "پاکستان میں ❤️ کے ساتھ بنایا گیا 🇵🇰",
-        "changelog_title": "ورژن 9.0 میں نیا کیا ہے",
+        "changelog_title": "ورژن 9.1 میں نیا کیا ہے",
         "user_name": "آپ کا نام",
         "user_free": "مفت پلان",
         "user_pro": "پرو پلان",
@@ -1148,6 +1159,32 @@ def fmt(x: Any) -> str:
     except (TypeError, ValueError):
         return T("na")
     return T("na") if not np.isfinite(v) else f"{v:,.0f}"
+
+
+def unit_label(crop: str, lang: str | None = None) -> str:
+    """
+    Return the correct display unit for a commodity.
+
+    Eggs are priced per kg, milk per liter, everything else per 40 kg maund.
+
+    Parameters
+    ----------
+    crop : str
+        Commodity name (matched case-insensitively).
+    lang : str, optional
+        Force a language (e.g. ``"en"`` for Plotly axis titles); defaults to the active one.
+
+    Returns
+    -------
+    str
+        Localized unit text such as ``"PKR / kg"``.
+    """
+    c = str(crop or "").lower()
+    if "egg" in c:
+        return T("unit_kg", lang)
+    if "milk" in c:
+        return T("unit_liter", lang)
+    return T("unit_default", lang)
 
 
 def pct_str(x: Any, digits: int = 1) -> str:
@@ -2392,7 +2429,7 @@ def page_home(v: View) -> None:
         cols = st.columns(3)
         for col, r in zip(cols, movers.itertuples()):
             up = r.pct >= 0
-            kpi(col, r.commodity, f'{fmt(r.price)}<small>{T("unit")}</small>',
+            kpi(col, r.commodity, f'{fmt(r.price)}<small>{unit_label(r.commodity)}</small>',
                 f'{"▲" if up else "▼"} {T("movers_sub", x=nm(pct_str(r.pct)))}',
                 RED if up else BLUE)
     st.markdown(f'<div class="foot">{T("home_footer")}</div>', unsafe_allow_html=True)
@@ -2436,7 +2473,7 @@ def page_overview(v: View) -> None:
         top_name, top_sub = k, T("kpi_best_ml_sub", x=nm(f"{m['improvement_pct']:+.1f}%"))
 
     k1, k2, k3, k4 = st.columns(4)
-    kpi(k1, T("kpi_basket"), f'{fmt(last)}<small>{T("unit")}</small>',
+    kpi(k1, T("kpi_basket"), f'{fmt(last)}<small>{T("unit_default")}</small>',
         T("na") if pd.isna(chg) else T("kpi_vs_prev", x=nm(f"{chg:+.1f}%")),
         RED if (pd.notna(chg) and chg > 0) else GREEN)
     kpi(k2, T("kpi_anoms"), f"{len(an):,}", T("kpi_anoms_sub"), RED)
@@ -2761,12 +2798,12 @@ def page_forecast(v: View) -> None:
                              hovertemplate="Forecast: %{y:,.0f}<extra></extra>"))
     fig.add_vline(x=y.index[-1], line_dash="dot", line_color=GREY, line_width=1)
     style_plotly(fig, 420)
-    fig.update_layout(yaxis=dict(title=dict(text="PKR / 40kg")))
+    fig.update_layout(yaxis=dict(title=dict(text=unit_label(crop, "en"))))
     show(fig, key="fc_main")
 
     est = ml_next_estimate(crop, v.token)
     if est:
-        note(T("fc_ml_estimate", px=nm(f'{est["price"]:,.0f}'), chg=nm(pct_str(est["chg_pct"]))))
+        note(T("fc_ml_estimate", px=nm(f'{est["price"]:,.0f}'), unit=unit_label(crop), chg=nm(pct_str(est["chg_pct"]))))
 
     a, bcol = st.columns(2)
     with a:
@@ -2846,8 +2883,8 @@ def page_advisor(v: View) -> None:
                     f'<h2>{T(label_key)}</h2><p>{advice_reason(adv, wrap=nm)}</p></div>', unsafe_allow_html=True)
 
         k1, k2, k3 = st.columns(3)
-        kpi(k1, T("kpi_price_now"), f'{fmt(now_px)}<small>{T("unit")}</small>', T("kpi_price_now_sub"), BLUE)
-        kpi(k2, T("kpi_forecast_n", h=horizon), f'{fmt(exp_px)}<small>{T("unit")}</small>',
+        kpi(k1, T("kpi_price_now"), f'{fmt(now_px)}<small>{unit_label(crop)}</small>', T("kpi_price_now_sub"), BLUE)
+        kpi(k2, T("kpi_forecast_n", h=horizon), f'{fmt(exp_px)}<small>{unit_label(crop)}</small>',
             T("kpi_gross", x=nm(pct_str(gross))), GREEN if gross >= 0 else RED)
         kpi(k3, T("kpi_position"), f'{now_px * qty:,.0f}<small>{T("pkr")}</small>',
             T("kpi_bags", n=nm(f"{qty:,}")), PURPLE)
@@ -2966,9 +3003,9 @@ def page_whatif(v: View) -> None:
 
     with right:
         k1, k2, k3 = st.columns(3)
-        kpi(k1, T("wi_kpi_base"), f'{fmt(sim["baseline"].iloc[-1])}<small>{T("unit")}</small>',
+        kpi(k1, T("wi_kpi_base"), f'{fmt(sim["baseline"].iloc[-1])}<small>{unit_label(crop)}</small>',
             T("wi_kpi_base_sub", x=nm(pct_str(base_chg))), GREY)
-        kpi(k2, T("wi_kpi_scen"), f'{fmt(sim["simulated"].iloc[-1])}<small>{T("unit")}</small>',
+        kpi(k2, T("wi_kpi_scen"), f'{fmt(sim["simulated"].iloc[-1])}<small>{unit_label(crop)}</small>',
             T("wi_kpi_scen_sub", x=nm(pct_str(scen_chg))), GREEN if scen_chg <= base_chg else RED)
         kpi(k3, T("wi_kpi_impact"), nm(pct_str(impact)), T("wi_kpi_impact_sub"), AMBER)
         st.write("")
@@ -2988,7 +3025,7 @@ def page_whatif(v: View) -> None:
                                  hovertemplate="Scenario: %{y:,.0f}<extra></extra>"))
         fig.add_vline(x=hist.index[-1], line_dash="dot", line_color=GREY, line_width=1)
         style_plotly(fig, 400)
-        fig.update_layout(yaxis=dict(title=dict(text="PKR / 40kg")))
+        fig.update_layout(yaxis=dict(title=dict(text=unit_label(crop, "en"))))
         show(fig, key="wi_chart")
 
         parts = {k: abs(x) for k, x in res["parts"].items()}
@@ -3214,7 +3251,7 @@ def build_news(v: View) -> list[dict[str, str]]:
         add("MARKETS", GREEN if basket >= 0 else BLUE,
             f"Average commodity price moved {basket:+.1f}% in the latest period across {len(ch)} tracked crops.")
         top = ch.sort_values("pct", ascending=False).iloc[0]
-        add("MOVERS", GREEN, f"{top['commodity']} leads the board at {top['pct']:+.1f}% to PKR {top['price']:,.0f} per 40 kg.")
+        add("MOVERS", GREEN, f"{top['commodity']} leads the board at {top['pct']:+.1f}% to {top['price']:,.0f} {unit_label(top['commodity'], 'en')}.")
         vol = v.df_all.groupby("commodity_name")[PRICE].agg(["std", "mean"])
         cv = (vol["std"] / vol["mean"]).replace([np.inf, -np.inf], np.nan).dropna()
         if not cv.empty:
@@ -3367,7 +3404,7 @@ def _answer_price(crop: str, v: View) -> str:
         return f"I have no price data for **{crop}** in the current filters. Widen the date range or districts."
     now = float(y.iloc[-1])
     change = f", {(now / float(y.iloc[-2]) - 1) * 100:+.1f}% vs the previous period" if len(y) > 1 and y.iloc[-2] > 0 else ""
-    lines = [f"**{crop}** is at **PKR {now:,.0f}** per 40 kg ({y.index[-1]:%d %b %Y}{change})."]
+    lines = [f"**{crop}** is at **{now:,.0f} {unit_label(crop, 'en')}** ({y.index[-1]:%d %b %Y}{change})."]
     b = v.bundle(crop, 3)
     if b is not None:
         fc = b["fc"]
@@ -3598,7 +3635,8 @@ def page_portfolio(v: View) -> None:
     tbl = pd.DataFrame(rows).sort_values("score", ascending=False).reset_index(drop=True)
     pick = tbl[(tbl["net"] > 0) & (tbl["score"] > 0)].head(max_pos).copy()
     rank_view = pd.DataFrame({
-        "Crop": tbl["crop"], f"Price now ({T('unit')})": tbl["now"].round(0), "Expected price": tbl["expected"].round(0),
+        "Crop": tbl["crop"], "Unit": tbl["crop"].map(lambda c: unit_label(c, "en")),
+        "Price now (PKR)": tbl["now"].round(0), "Expected price": tbl["expected"].round(0),
         "Net return %": tbl["net"].round(2), "Uncertainty ±%": tbl["unc"].round(2), "Score": tbl["score"].round(2),
         "Confidence": tbl["conf"], "Model": tbl["model"]})
     with right:
@@ -3652,7 +3690,8 @@ def page_portfolio(v: View) -> None:
             show(fig, key="pf_range")
         sec(T("pf_plan"))
         plan = pd.DataFrame({
-            "Crop": pick["crop"], "Bags (40 kg)": pick["bags"], f"Price now ({T('unit')})": pick["now"].round(0),
+            "Crop": pick["crop"], "Bags (40 kg)": pick["bags"], "Unit": pick["crop"].map(lambda c: unit_label(c, "en")),
+            "Price now (PKR)": pick["now"].round(0),
             "Invested (PKR)": pick["invested"].round(0), "Expected value (PKR)": pick["exp_val"].round(0),
             "Pessimistic (PKR)": pick["pess_val"].round(0), "Optimistic (PKR)": pick["opt_val"].round(0),
             "Net return %": pick["net"].round(2), "Confidence": pick["conf"]})
@@ -4065,13 +4104,10 @@ def render_back_to_top() -> None:
 
 CHANGELOG_HTML = (
     '<ul class="chlog">'
-    "<li><b>Why This Matters</b> figures redesigned</li>"
-    "<li><b>Ask MandiMind</b> moved into the sidebar</li>"
-    "<li><b>Risk map</b>: separated bubbles and readable labels</li>"
-    "<li><b>Slower, seamless</b> market ticker</li>"
-    "<li><b>Glowing</b> HOLD and SELL NOW cards</li>"
-    "<li><b>Gold PRO badge</b> and restyled password box</li>"
-    "<li>Softer forecast band</li>"
+    "<li><b>Correct units</b>: eggs in PKR / kg, milk in PKR / liter</li>"
+    "<li>Units follow the selected commodity on every KPI and chart axis</li>"
+    "<li>Chat and news lines quote the right unit</li>"
+    "<li>Portfolio tables gain a <b>Unit</b> column</li>"
     "</ul>"
 )
 

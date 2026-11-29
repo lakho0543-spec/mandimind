@@ -14,36 +14,31 @@ import pandas as pd
 import numpy as np
 
 def standardize_units(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Converts prices to a standard unit: PKR per 40kg.
-    - KG: multiply by 40.
-    - L: keep as is, but flag.
-    - DOZEN: divide by 12.
-    """
     df = df.copy()
-    
-    # Initialize standardized price column
     df['price_pkr_per_40kg'] = np.nan
+    df['std_unit'] = df['unit'].str.upper().map({
+        'KG': 'per_kg', 'L': 'per_liter', 'DOZEN': 'per_dozen'
+    })
     
-    # 1. KG -> 40 kg (Maund)
     kg_mask = df['unit'].str.upper() == 'KG'
     df.loc[kg_mask, 'price_pkr_per_40kg'] = df.loc[kg_mask, 'price'] * 40
     
-    # 2. L -> keep as is (and mark unit as 'L')
     l_mask = df['unit'].str.upper() == 'L'
     df.loc[l_mask, 'price_pkr_per_40kg'] = df.loc[l_mask, 'price']
     
-    # 3. DOZEN -> per piece
     dozen_mask = df['unit'].str.upper() == 'DOZEN'
     df.loc[dozen_mask, 'price_pkr_per_40kg'] = df.loc[dozen_mask, 'price'] / 12.0
     
-    # Tag the standard unit for clarity
-    df['std_unit'] = df['unit'].str.upper().map({
-        'KG': 'per_40kg', 'L': 'per_liter', 'DOZEN': 'per_piece'
-    })
+    # NEW: Eggs (and Milk) are sold per KG or per DOZEN, not per maund.
+    # For eggs, keep as per-KG to avoid ×40 inflation.
+    egg_mask = df['commodity_name'].str.lower().str.contains('egg', na=False)
+    df.loc[egg_mask, 'price_pkr_per_40kg'] = df.loc[egg_mask, 'price']
+    
+    # Milk is sold per liter, keep as-is
+    milk_mask = df['commodity_name'].str.lower().str.contains('milk', na=False)
+    df.loc[milk_mask, 'price_pkr_per_40kg'] = df.loc[milk_mask, 'price']
     
     return df
-
 def flag_forward_dated(df: pd.DataFrame) -> pd.DataFrame:
     """
     Flags rows where the reference_period_end is in the future.
