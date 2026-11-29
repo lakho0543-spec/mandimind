@@ -1,11 +1,17 @@
 """
-app/main.py - MandiMind v9.1 | Pakistan Crop Price & Supply-Shock Intelligence
+app/main.py - MandiMind v9.2 | Pakistan Crop Price & Supply-Shock Intelligence
 
 Design system : dark slate sidebar (#0F172A), airy light canvas (#F8FAFC), glassmorphism KPI
                 cards, Inter typeface, zero gridlines, one stable colour per commodity.
 Stack         : Streamlit + Plotly graph objects only (Scattergeo map, no mapping libraries).
 Resilience    : empty/missing anomalies.parquet, metrics.json, district_profiles.parquet and
                 models never break a page. Every export and chart is guarded.
+
+WHAT CHANGED IN v9.2
+--------------------
+1. QUANTITY UNITS     New ``bag_unit(crop)`` helper: eggs are counted in dozen, milk in liters, everything
+                       else in bags. Decision Advisor quantity input, recommendation header and position KPI
+                       (and the Portfolio plan table) use it instead of a hardcoded "bags".
 
 WHAT CHANGED IN v9.1
 --------------------
@@ -121,7 +127,7 @@ MIN_HISTORY = 10
 PAGES = ["home", "overview", "geo", "forecast", "advisor", "whatif"]
 PRO_PAGES = ["portfolio", "export"]  # unlocked by Pro mode
 PRO_PASSWORD = "mandimind2025"  # demo gate for the tiered-SaaS experience, NOT real security
-APP_VERSION = "9.1"
+APP_VERSION = "9.2"
 DEFAULT_USER = "Guest Analyst"  # shown in the sidebar profile chip until the viewer types a name
 
 INK, MUTED, GRID = "#0F172A", "#64748B", "#E2E8F0"
@@ -207,7 +213,7 @@ LANG: dict[str, dict[str, str]] = {
         "filters_title": "GLOBAL FILTERS",
         "date_range": "Date range",
         "districts": "Districts",
-        "sidebar_footer": "v9.1 · Data Mining Project · Open data, free stack",
+        "sidebar_footer": "v9.2 · Data Mining Project · Open data, free stack",
         "hero_sub": "{d0} → {d1} · {nc} commodities · {nd} districts · {nobs} observations",
         "na": "n/a",
         "unit_default": "PKR / 40kg",
@@ -304,12 +310,15 @@ LANG: dict[str, dict[str, str]] = {
         # advisor
         "adv_position": "Your position",
         "adv_crop": "Crop you hold",
-        "adv_qty": "Quantity (40kg bags)",
+        "adv_qty_prefix": "Quantity",
+        "bag_maund": "bags",
+        "bag_dozen": "dozen",
+        "bag_liter": "liters",
         "adv_hold": "Hold window (periods)",
         "adv_storage": "Storage + financing cost (% per period)",
         "adv_no_history": "Not enough history for this crop in the selected window.",
         "adv_bad_price": "The latest price for this crop is not valid, so no advice can be given.",
-        "rec_label": "RECOMMENDATION · {crop} · {qty} BAGS",
+        "rec_label": "RECOMMENDATION · {crop} · {qty} {unit}",
         "rec_hold": "HOLD",
         "rec_sell_now": "SELL NOW",
         "rec_tranches": "SELL IN TRANCHES",
@@ -321,7 +330,6 @@ LANG: dict[str, dict[str, str]] = {
         "kpi_forecast_n": "Forecast +{h}",
         "kpi_gross": "{x} gross",
         "kpi_position": "Position value now",
-        "kpi_bags": "{n} bags",
         "adv_confidence": "Model confidence",
         "adv_conf_note": "Backtest MAPE {m}% · winning model: {b}",
         "adv_compare": "Sell now vs hold (PKR, after storage cost)",
@@ -392,7 +400,7 @@ LANG: dict[str, dict[str, str]] = {
         "filters_title": "عمومی فلٹرز",
         "date_range": "تاریخ کی حد",
         "districts": "اضلاع",
-        "sidebar_footer": "ورژن 9.1 · ڈیٹا مائننگ پروجیکٹ · کھلا ڈیٹا، مفت ٹیکنالوجی",
+        "sidebar_footer": "ورژن 9.2 · ڈیٹا مائننگ پروجیکٹ · کھلا ڈیٹا، مفت ٹیکنالوجی",
         "hero_sub": "{d0} ← {d1} · {nc} اجناس · {nd} اضلاع · {nobs} مشاہدات",
         "na": "دستیاب نہیں",
         "unit_default": "روپے / 40 کلو",
@@ -489,12 +497,15 @@ LANG: dict[str, dict[str, str]] = {
         # advisor
         "adv_position": "آپ کی پوزیشن",
         "adv_crop": "آپ کے پاس موجود فصل",
-        "adv_qty": "مقدار (40 کلو کی بوریاں)",
+        "adv_qty_prefix": "مقدار",
+        "bag_maund": "بوریاں",
+        "bag_dozen": "درجن",
+        "bag_liter": "لیٹر",
         "adv_hold": "روکنے کی مدت (دورانیے)",
         "adv_storage": "ذخیرہ + مالی اخراجات (فیصد فی دورانیہ)",
         "adv_no_history": "منتخب مدت میں اس فصل کی کافی تاریخ موجود نہیں۔",
         "adv_bad_price": "اس فصل کی تازہ ترین قیمت درست نہیں، اس لیے مشورہ نہیں دیا جا سکتا۔",
-        "rec_label": "سفارش · {crop} · {qty} بوریاں",
+        "rec_label": "سفارش · {crop} · {qty} {unit}",
         "rec_hold": "روکیں",
         "rec_sell_now": "ابھی بیچیں",
         "rec_tranches": "قسطوں میں بیچیں",
@@ -506,7 +517,6 @@ LANG: dict[str, dict[str, str]] = {
         "kpi_forecast_n": "پیشگوئی +{h}",
         "kpi_gross": "مجموعی {x}",
         "kpi_position": "موجودہ مالیت",
-        "kpi_bags": "{n} بوریاں",
         "adv_confidence": "ماڈل پر اعتماد",
         "adv_conf_note": "بیک ٹیسٹ MAPE {m}% · بہترین ماڈل: {b}",
         "adv_compare": "ابھی بیچنا بمقابلہ روکنا (روپے، ذخیرہ خرچ کے بعد)",
@@ -569,7 +579,7 @@ LANG: dict[str, dict[str, str]] = {
 
 
 # ----------------------------------------------------------------------------
-# v8.0 / v9.0 / v9.1 additions to the LANG dictionary. Any key missing in Urdu falls back to English.
+# v8.0 / v9.0 / v9.1 / v9.2 additions to the LANG dictionary. Any key missing in Urdu falls back to English.
 # ----------------------------------------------------------------------------
 LANG_V8: dict[str, dict[str, str]] = {
     "en": {
@@ -598,7 +608,7 @@ LANG_V8: dict[str, dict[str, str]] = {
         "chat_clear": "Clear chat",
         "chat_fallback": "I can help with crop prices, forecasts, and risk analysis. Try asking about Wheat, Sugar, or your district.",
         "footer_made": "Made with ❤️ in Pakistan 🇵🇰",
-        "changelog_title": "What's new in v9.1",
+        "changelog_title": "What's new in v9.2",
         "user_name": "Your display name",
         "user_free": "Free plan",
         "user_pro": "Pro plan",
@@ -620,7 +630,7 @@ LANG_V8: dict[str, dict[str, str]] = {
         "pf_rank": "Opportunity ranking (all crops)",
         "pf_plan": "Purchase plan",
         "pf_dl": "⬇ Download plan (CSV)",
-        "pf_note": "Score = net expected return ÷ forecast uncertainty. Weights are proportional to the score. Bags are 40 kg each.",
+        "pf_note": "Score = net expected return ÷ forecast uncertainty. Weights are proportional to the score. Quantity is in 40 kg bags for grains and sugar, dozen for eggs and liters for milk.",
         "ex_intro": "Everything in MandiMind, ready to take away. All exports respect the date and district filters in the sidebar.",
         "ex_tables": "Tables (CSV)",
         "ex_reports": "Reports (Excel / PDF / bundle)",
@@ -653,7 +663,7 @@ LANG_V8: dict[str, dict[str, str]] = {
         "chat_send": "بھیجیں",
         "chat_clear": "چیٹ صاف کریں",
         "footer_made": "پاکستان میں ❤️ کے ساتھ بنایا گیا 🇵🇰",
-        "changelog_title": "ورژن 9.1 میں نیا کیا ہے",
+        "changelog_title": "ورژن 9.2 میں نیا کیا ہے",
         "user_name": "آپ کا نام",
         "user_free": "مفت پلان",
         "user_pro": "پرو پلان",
@@ -1185,6 +1195,32 @@ def unit_label(crop: str, lang: str | None = None) -> str:
     if "milk" in c:
         return T("unit_liter", lang)
     return T("unit_default", lang)
+
+
+def bag_unit(crop: str, lang: str | None = None) -> str:
+    """
+    Return the quantity unit used to count a commodity.
+
+    Eggs are counted in dozen, milk in liters, everything else in 40 kg bags (maunds).
+
+    Parameters
+    ----------
+    crop : str
+        Commodity name (matched case-insensitively).
+    lang : str, optional
+        Force a language; defaults to the active one.
+
+    Returns
+    -------
+    str
+        Localized unit text such as ``"dozen"``.
+    """
+    c = str(crop or "").lower()
+    if "egg" in c:
+        return T("bag_dozen", lang)
+    if "milk" in c:
+        return T("bag_liter", lang)
+    return T("bag_maund", lang)
 
 
 def pct_str(x: Any, digits: int = 1) -> str:
@@ -2194,7 +2230,7 @@ def make_advisory_pdf(crop: str, qty: int, horizon: int, storage: float, d0_iso:
     crop : str
         Commodity name.
     qty : int
-        Bags held (40 kg each).
+        Quantity held (40 kg bags for grains and sugar, dozen for eggs, liters for milk).
     horizon : int
         Hold window in periods.
     storage : float
@@ -2858,7 +2894,8 @@ def page_advisor(v: View) -> None:
     with left:
         sec(T("adv_position"))
         crop = st.selectbox(T("adv_crop"), v.commodities, key="adv_crop")
-        qty = int(st.number_input(T("adv_qty"), min_value=1, value=100, step=10, key="adv_qty"))
+        qty_label = f"{T('adv_qty_prefix')} ({bag_unit(crop)})"
+        qty = int(st.number_input(qty_label, min_value=1, value=100, step=10, key="adv_qty"))
         horizon = st.slider(T("adv_hold"), 1, 6, 2, key="adv_horizon")
         storage = float(st.number_input(T("adv_storage"), 0.0, 10.0, 0.8, 0.1, key="adv_storage"))
 
@@ -2879,7 +2916,7 @@ def page_advisor(v: View) -> None:
 
     with right:
         st.markdown(f'<div class="rec rec-{adv["rec"]}" style="background:{color};--shadow:{shadow}">'
-                    f'<div class="lab">{T("rec_label", crop=crop.upper(), qty=nm(f"{qty:,}"))}</div>'
+                    f'<div class="lab">{T("rec_label", crop=crop.upper(), qty=nm(f"{qty:,}"), unit=bag_unit(crop).upper())}</div>'
                     f'<h2>{T(label_key)}</h2><p>{advice_reason(adv, wrap=nm)}</p></div>', unsafe_allow_html=True)
 
         k1, k2, k3 = st.columns(3)
@@ -2887,7 +2924,7 @@ def page_advisor(v: View) -> None:
         kpi(k2, T("kpi_forecast_n", h=horizon), f'{fmt(exp_px)}<small>{unit_label(crop)}</small>',
             T("kpi_gross", x=nm(pct_str(gross))), GREEN if gross >= 0 else RED)
         kpi(k3, T("kpi_position"), f'{now_px * qty:,.0f}<small>{T("pkr")}</small>',
-            T("kpi_bags", n=nm(f"{qty:,}")), PURPLE)
+            f"{nm(f'{qty:,}')} {bag_unit(crop)}", PURPLE)
         st.write("")
 
         g1, g2 = st.columns([1, 1.7])
@@ -3690,7 +3727,8 @@ def page_portfolio(v: View) -> None:
             show(fig, key="pf_range")
         sec(T("pf_plan"))
         plan = pd.DataFrame({
-            "Crop": pick["crop"], "Bags (40 kg)": pick["bags"], "Unit": pick["crop"].map(lambda c: unit_label(c, "en")),
+            "Crop": pick["crop"], "Quantity": pick["bags"], "Qty unit": pick["crop"].map(lambda c: bag_unit(c, "en")),
+            "Price unit": pick["crop"].map(lambda c: unit_label(c, "en")),
             "Price now (PKR)": pick["now"].round(0),
             "Invested (PKR)": pick["invested"].round(0), "Expected value (PKR)": pick["exp_val"].round(0),
             "Pessimistic (PKR)": pick["pess_val"].round(0), "Optimistic (PKR)": pick["opt_val"].round(0),
@@ -4104,10 +4142,9 @@ def render_back_to_top() -> None:
 
 CHANGELOG_HTML = (
     '<ul class="chlog">'
-    "<li><b>Correct units</b>: eggs in PKR / kg, milk in PKR / liter</li>"
-    "<li>Units follow the selected commodity on every KPI and chart axis</li>"
-    "<li>Chat and news lines quote the right unit</li>"
-    "<li>Portfolio tables gain a <b>Unit</b> column</li>"
+    "<li><b>Correct quantity units</b>: eggs in dozen, milk in liters, grains in bags</li>"
+    "<li>Decision Advisor input, header and position card follow the commodity</li>"
+    "<li>Portfolio plan shows a quantity unit per crop</li>"
     "</ul>"
 )
 
